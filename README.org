@@ -1,0 +1,18 @@
+#+OPTIONS: ^:nil
+
+async_http: HTTP/1.1 client over async_unix (http://) and async_ssl
+(https://). One request at a time on one kept-alive connection; the
+caller owns the Response and its buffers are reused. Content-length,
+chunked and close-delimited bodies; head and body limits are checked
+from the head. A lost connection reports whether the request was sent;
+nothing is retried. Secret headers print as ***.
+
+Architectures: x86_64, arm64.
+
+#+begin_src sh
+make check
+make bench
+make smoke      # GET test.deribit.com, HEAD a large CSV against curl
+#+end_src
+
+MIT, see LICENSE.
