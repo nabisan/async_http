@@ -1,9 +1,9 @@
 use std::io::Write;
-use std::net::ToSocketAddrs;
+use std::net::{SocketAddr, ToSocketAddrs};
 use std::num::NonZero;
 use std::rc::Rc;
 
-use async_http::{ClientConfig, Header, Method, Request, Response, Url, connect};
+use async_http::{ClientConfig, Header, Method, Request, Response, Url, connect_any};
 use async_ssl::Roots;
 use async_unix::{Config, Runtime};
 use log_syntax::{Level, display, error, info};
@@ -38,11 +38,10 @@ fn main() {
         std::process::exit(2);
     };
     let url = Url::parse(raw).unwrap_or_else(|e| fail(&log, "url", e));
-    let addr = (url.host.as_str(), url.port)
+    let addrs: Vec<SocketAddr> = (url.host.as_str(), url.port)
         .to_socket_addrs()
         .unwrap_or_else(|e| fail(&log, "resolve", e))
-        .next()
-        .unwrap_or_else(|| fail(&log, "resolve", "no address"));
+        .collect();
     let mut cfg = ClientConfig::new(&Roots::Bundled).unwrap_or_else(|e| fail(&log, "config", e));
     cfg.headers.push(Header::new("user-agent", "async_http"));
     cfg.headers.push(Header::new("accept", "*/*"));
@@ -53,7 +52,7 @@ fn main() {
             let log = Rc::clone(&log);
             async move {
                 let started = Counter::now();
-                let mut c = connect(&h, addr, &url, &cfg).await?;
+                let (mut c, addr) = connect_any(&h, &addrs, &url, &cfg).await?;
                 let connected = started.elapsed();
                 let method = if head { Method::Head } else { Method::Get };
                 let mut resp = Response::new();

@@ -1,5 +1,15 @@
 ## Unreleased
 
+## Release v0.1.1
+
+- `connect_any(h, addrs, url, cfg)` connects to the first of a host's
+  addresses to answer (RFC 8305): families interleaved by `interleave`, a
+  new attempt every `ATTEMPT_DELAY` (250 ms) or at once when one fails,
+  the rest dropped. Returns the client and the address that won. `connect`
+  is unchanged.
+- `staggered(h, addrs, delay, attempt)`: the same race over any attempt
+  future, for transports other than this client's.
+
 ## Release v0.1.0
 
 - Initial release: request encoding and an incremental response parser,

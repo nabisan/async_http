@@ -7,6 +7,7 @@ use time_ns::Span;
 
 use crate::config::ClientConfig;
 use crate::error::Error;
+use crate::eyeballs::{ATTEMPT_DELAY, interleave, staggered};
 use crate::request::Request;
 use crate::response::Response;
 use crate::transport::{In, Out, Transport};
@@ -54,6 +55,23 @@ pub fn wrap_client(h: &Handle, t: Transport, url: &Url, cfg: &ClientConfig) -> C
     }
 }
 
+async fn secure(
+    h: &Handle,
+    r: async_unix::Reader,
+    w: async_unix::Writer,
+    url: &Url,
+    cfg: &ClientConfig,
+) -> Result<Client, Error> {
+    let t = if url.tls {
+        let (r, w, _) =
+            async_ssl::wrap_client(h, r, w, url.server_name(), &cfg.tls, cfg.timeout).await?;
+        Transport::Tls(r, w)
+    } else {
+        Transport::Tcp(r, w)
+    };
+    Ok(wrap_client(h, t, url, cfg))
+}
+
 pub async fn connect(
     h: &Handle,
     addr: SocketAddr,
@@ -62,14 +80,25 @@ pub async fn connect(
 ) -> Result<Client, Error> {
     timed(h, cfg.timeout, async {
         let (r, w) = async_unix::connect(h, addr, cfg.timeout).await?;
-        let t = if url.tls {
-            let (r, w, _) =
-                async_ssl::wrap_client(h, r, w, url.server_name(), &cfg.tls, cfg.timeout).await?;
-            Transport::Tls(r, w)
-        } else {
-            Transport::Tcp(r, w)
-        };
-        Ok(wrap_client(h, t, url, cfg))
+        secure(h, r, w, url, cfg).await
+    })
+    .await
+}
+
+pub async fn connect_any(
+    h: &Handle,
+    addrs: &[SocketAddr],
+    url: &Url,
+    cfg: &ClientConfig,
+) -> Result<(Client, SocketAddr), Error> {
+    let order = interleave(addrs);
+    timed(h, cfg.timeout, async {
+        let won = staggered(h, &order, ATTEMPT_DELAY, |a| {
+            async_unix::connect(h, a, cfg.timeout)
+        })
+        .await;
+        let ((r, w), addr) = won.ok_or_else(|| Error::Config("no address".to_owned()))??;
+        Ok((secure(h, r, w, url, cfg).await?, addr))
     })
     .await
 }

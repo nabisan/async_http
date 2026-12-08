@@ -7,6 +7,12 @@ chunked and close-delimited bodies; head and body limits are checked
 from the head. A lost connection reports whether the request was sent;
 nothing is retried. Secret headers print as ***.
 
+connect_any takes every address of a host and races them (RFC 8305): the
+families interleaved, a new attempt every 250 ms or as soon as one fails,
+the first connection kept. A host whose IPv6 path is broken costs one
+attempt delay, not a timeout. staggered is the same race over any connect,
+for other transports.
+
 Architectures: x86_64, arm64.
 
 #+begin_src sh
