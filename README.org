@@ -1,24 +1,16 @@
 #+OPTIONS: ^:nil
 
-async_http: HTTP/1.1 client over async_unix (http://) and async_ssl
-(https://). One request at a time on one kept-alive connection; the
-caller owns the Response and its buffers are reused. Content-length,
-chunked and close-delimited bodies; head and body limits are checked
-from the head. A lost connection reports whether the request was sent;
-nothing is retried. Secret headers print as ***.
+async_http: HTTP/1.1 client over async_unix and async_ssl.
 
-connect_any takes every address of a host and races them (RFC 8305): the
-families interleaved, a new attempt every 250 ms or as soon as one fails,
-the first connection kept. A host whose IPv6 path is broken costs one
-attempt delay, not a timeout. staggered is the same race over any connect,
-for other transports.
+One request at a time on a kept-alive connection; caller-owned buffers are
+reused. connect_any races a host's addresses (RFC 8305).
 
 Architectures: x86_64, arm64.
 
 #+begin_src sh
 make check
 make bench
-make smoke      # GET test.deribit.com, HEAD a large CSV against curl
+make smoke
 #+end_src
 
 MIT, see LICENSE.
